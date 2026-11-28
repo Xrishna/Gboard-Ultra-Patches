@@ -15,8 +15,6 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 
-import dev.jason.gboardpatches.extension.clipboard.runtime.GboardClipboardRuntime;
-import dev.jason.gboardpatches.extension.clipboard.settings.GboardClipboardSettings;
 import dev.jason.gboardpatches.extension.clipboardcontentlimit.GboardClipboardContentLimitRuntime;
 import dev.jason.gboardpatches.extension.clipboardcontentlimit.GboardClipboardContentLimitSettings;
 import dev.jason.gboardpatches.extension.core.input.GboardEditorActions;
@@ -58,8 +56,6 @@ public final class GboardClipboardPhase1FixTest {
         SharedPreferences prefs = GboardClipboardContentLimitSettings.preferences(
                 RuntimeEnvironment.getApplication());
         prefs.edit().clear().commit();
-        GboardClipboardContentLimitSettings.writeEnabled(prefs, true);
-        GboardClipboardContentLimitSettings.writeMaxCharacters(prefs, 3_000_000_000L);
 
         Method applyMethod = GboardClipboardContentLimitRuntime.class.getDeclaredMethod(
                 "applyOverriddenFlagValue",
@@ -67,14 +63,34 @@ public final class GboardClipboardPhase1FixTest {
                 Object.class,
                 SharedPreferences.class);
         applyMethod.setAccessible(true);
-        Object clamped = applyMethod.invoke(
+        // Stock/flag value > Integer.MAX_VALUE with default/zero override must clamp safely.
+        Object clampedStock = applyMethod.invoke(
+                null,
+                "text_clip_item_char_limit",
+                Long.valueOf(3_000_000_000L),
+                prefs);
+
+        Assert.assertEquals(Long.valueOf(20_000L), clampedStock);
+
+        // Passing an invalid <= 0 configured limit falls back to clamped stock <= Integer.MAX_VALUE.
+        prefs.edit().putInt(GboardClipboardContentLimitSettings.PREF_KEY_MAX_CHARACTERS, -1).commit();
+        Object clampedOverflow = applyMethod.invoke(
+                null,
+                "text_clip_item_char_limit",
+                Long.valueOf(3_000_000_000L),
+                prefs);
+        Assert.assertEquals(Long.valueOf(20_000L), clampedOverflow);
+
+        // Even when an explicit override of Integer.MAX_VALUE is stored, intValue() remains > 0.
+        GboardClipboardContentLimitSettings.writeMaxCharacters(
+                RuntimeEnvironment.getApplication(), Integer.MAX_VALUE);
+        Object maxPositive = applyMethod.invoke(
                 null,
                 "text_clip_item_char_limit",
                 Long.valueOf(20_000L),
                 prefs);
-
-        Assert.assertEquals(Long.valueOf(Integer.MAX_VALUE), clamped);
-        Assert.assertTrue(((Long) clamped).intValue() > 0);
+        Assert.assertEquals(Long.valueOf(Integer.MAX_VALUE), maxPositive);
+        Assert.assertTrue(((Long) maxPositive).intValue() > 0);
     }
 
     @Test

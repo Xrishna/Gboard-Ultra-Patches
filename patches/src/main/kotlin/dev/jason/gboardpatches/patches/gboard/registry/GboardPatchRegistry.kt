@@ -332,6 +332,9 @@ val gboardAdvancedVoiceTypingPatch = gboardPublicResourcePatch(
     dependsOn(
         gboardPatchesSettingsPatch,
         gboardAdvancedVoiceFeatureMarkerPatch,
+        gboardAdvancedVoiceFlagValuePatch,
+        gboardAdvancedVoice1803ZhTwPatch,
+        gboardS3AirplaneModePatch,
     )
 }
 

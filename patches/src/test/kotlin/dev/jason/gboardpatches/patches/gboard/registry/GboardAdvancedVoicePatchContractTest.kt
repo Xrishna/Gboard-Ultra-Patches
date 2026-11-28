@@ -36,6 +36,7 @@ class GboardAdvancedVoicePatchContractTest {
         assertEquals(
             setOf(
                 "advanced_voice_typing.flag",
+                "advanced_voice_typing.bytecode",
             ),
             GboardTargetAdmission.admittedContributionIdsByFeature
                 .getValue("advanced_voice_typing"),
@@ -44,6 +45,9 @@ class GboardAdvancedVoicePatchContractTest {
             listOf(
                 gboardPatchesSettingsPatch,
                 gboardAdvancedVoiceFeatureMarkerPatch,
+                gboardAdvancedVoiceFlagValuePatch,
+                gboardAdvancedVoice1803ZhTwPatch,
+                gboardS3AirplaneModePatch,
             ),
             gboardAdvancedVoiceTypingPatch.dependencies.toList(),
         )

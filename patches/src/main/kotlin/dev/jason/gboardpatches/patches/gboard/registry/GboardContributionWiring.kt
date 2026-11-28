@@ -75,6 +75,12 @@ internal object GboardContributionWiring {
             unit("advanced_voice_typing.flag") {
                 arrayOf(gboardAdvancedVoiceFlagValuePatch)
             },
+            unit("advanced_voice_typing.bytecode") {
+                arrayOf(
+                    gboardAdvancedVoice1803ZhTwPatch,
+                    gboardS3AirplaneModePatch,
+                )
+            },
         ),
         "backup_restore" to listOf(
             unit("backup_restore.resources") {

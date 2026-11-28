@@ -400,6 +400,27 @@
           "runtime_calls": [
             "ADVANCED_VOICE_RUNTIME_AFTER_FLAG_VALUE"
           ]
+        },
+        {
+          "contribution_id": "advanced_voice_typing.bytecode",
+          "anchor_family_id": "dedicated_bytecode",
+          "phase": "dedicated",
+          "order": 200,
+          "required_bindings": [
+            "voice_eligibility_constructor",
+            "voice_formatter_constructor",
+            "voice_mdd_constructor",
+            "voice_native_readiness"
+          ],
+          "runtime_calls": [
+            "ADVANCED_VOICE_RUNTIME_INCLUDE_EXACT_ZH_TW_SUPPORTED_LOCALE",
+            "ADVANCED_VOICE_RUNTIME_SEED_APPLICATION_CONTEXT",
+            "ADVANCED_VOICE_RUNTIME_SHOULD_CHECK_NATIVE",
+            "ADVANCED_VOICE_RUNTIME_CLAIM_MDD",
+            "ADVANCED_VOICE_RUNTIME_RESET_MDD",
+            "ADVANCED_VOICE_RUNTIME_FORMATTER_GATE",
+            "S3_AIRPLANE_MODE_POLICY_SHOULD_OVERRIDE"
+          ]
         }
       ]
     },
