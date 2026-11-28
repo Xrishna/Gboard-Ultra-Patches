@@ -140,8 +140,12 @@ public final class GboardClipboardRuntime {
 
     public static void onClipItemsHandled(Object dataHandler, Object clips) {
         try {
-            SUPPORT.registerContextFromReceiver(dataHandler);
             lastClipHandledElapsedMs = android.os.SystemClock.elapsedRealtime();
+            try {
+                SUPPORT.registerContextFromReceiver(dataHandler);
+            } catch (Throwable ignored) {
+                // Fall back to already registered application context if reflection is unavailable.
+            }
             android.content.Context context = SUPPORT.applicationContext();
             if (context == null) {
                 return;
