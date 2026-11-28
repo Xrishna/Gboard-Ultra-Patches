@@ -23,13 +23,15 @@ import dev.jason.gboardpatches.extension.core.input.GboardEditorActions;
 public final class GboardClipboardPhase1FixTest {
     @Test
     public void autoSplitAndProactivePasteChipSettingsDefaultOnAndGuardTransientDismissal() {
-        SharedPreferences prefs = GboardClipboardSettings.preferences(
-                RuntimeEnvironment.getApplication());
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        GboardClipboardRuntime.registerApplicationContext(app);
+        SharedPreferences prefs = GboardClipboardSettings.preferences(app);
         prefs.edit().clear().commit();
         GboardClipboardSettings.ensureDefaults(prefs);
 
         Assert.assertTrue(GboardClipboardSettings.readClipboardDisableAutoSplit(prefs));
         Assert.assertTrue(GboardClipboardSettings.readClipboardPreserveAutoPasteChip(prefs));
+        Assert.assertTrue(GboardClipboardRuntime.shouldDisableAutoSplit());
 
         prefs.edit()
                 .putBoolean(GboardClipboardSettings.PREF_KEY_CLIPBOARD_DISABLE_AUTO_SPLIT, false)
@@ -37,6 +39,7 @@ public final class GboardClipboardPhase1FixTest {
                 .commit();
         Assert.assertFalse(GboardClipboardSettings.readClipboardDisableAutoSplit(prefs));
         Assert.assertFalse(GboardClipboardSettings.readClipboardPreserveAutoPasteChip(prefs));
+        Assert.assertFalse(GboardClipboardRuntime.shouldDisableAutoSplit());
 
         // Direct guard behavior: reason 7 is transient proactive bar layout reset;
         // reason 0..6 / 8+ remain user/timeout dismissals when chip arrive window isn't active.
