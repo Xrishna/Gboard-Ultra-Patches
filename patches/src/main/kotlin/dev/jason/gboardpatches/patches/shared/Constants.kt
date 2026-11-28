@@ -2,22 +2,27 @@ package dev.jason.gboardpatches.patches.shared
 
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardTargetAdmission
 
-object Constants {
+internal object Constants {
     const val GBOARD_PACKAGE_NAME = "com.google.android.inputmethod.latin"
-    const val GBOARD_TARGET_VERSION_NAME = "18.5.4.993608717-release-arm64-v8a"
-    const val GBOARD_PATCH_VERSION = "5.0.0"
+    const val GBOARD_DEFAULT_PATCHED_PACKAGE_NAME = "dev.jason.com.google.android.inputmethod.latin"
     const val GBOARD_PATCH_AUTHOR = "Xrishna"
     const val GBOARD_PATCH_AUTHOR_URL = "https://github.com/Xrishna"
     const val GBOARD_PATCH_REPOSITORY_URL = "https://github.com/Xrishna/Gboard-Ultra-Patches"
+    val GBOARD_PATCH_VERSION = PatchBuildInfo.VERSION
 
     val COMPATIBILITY_GBOARD = Compatibility(
         name = "Gboard",
-        packageName = GBOARD_PACKAGE_NAME,
-        targets = setOf(
+        packageName = GboardTargetAdmission.packageName,
+        apkFileType = GboardTargetAdmission.apkFileType,
+        appIconColor = 0x1A73E8,
+        signatures = GboardTargetAdmission.signatures,
+        targets = GboardTargetAdmission.versionNames.map { versionName ->
             AppTarget(
-                version = GBOARD_TARGET_VERSION_NAME,
-            ),
-        ),
+                version = versionName,
+                isExperimental = false,
+            )
+        },
     )
 }

@@ -122,7 +122,7 @@ public final class GboardClipboardRuntime {
         return COLUMN_COUNT_HOOK_ADAPTER.resolveColumnCountOverride(receiver);
     }
 
-    private static volatile long lastClipHandledElapsedMs = 0L;
+    private static volatile long lastClipHandledElapsedMs = -1L;
 
     public static boolean shouldDisableAutoSplit() {
         try {
@@ -173,7 +173,7 @@ public final class GboardClipboardRuntime {
                 return false;
             }
             long ageMs = android.os.SystemClock.elapsedRealtime() - lastClipHandledElapsedMs;
-            return lastClipHandledElapsedMs > 0L && ageMs >= 0L && ageMs <= 2_500L;
+            return lastClipHandledElapsedMs >= 0L && ageMs >= 0L && ageMs <= 2_500L;
         } catch (Throwable ignored) {
             return false;
         }
