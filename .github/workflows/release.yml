@@ -1,0 +1,152 @@
+name: Build & Publish Morphe Bundle (.mpp)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build arm64-v8a .mpp & Publish Release
+    permissions:
+      contents: write
+      packages: read
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests, build Morphe bundle (.mpp), and generate patch catalog
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./gradlew :extensions:extension:test :extensions:calculator:test :patches:buildAndroid :patches:test :patches:generatePatchesList --no-daemon
+
+      - name: Prepare release metadata, categorized notes, and bundle manifest
+        id: meta
+        shell: bash
+        env:
+          REPO_SLUG: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          python3 - <<'PY'
+          import datetime, hashlib, json, os, pathlib, re, subprocess
+
+          root = pathlib.Path(".")
+          gradle_props = (root / "gradle.properties").read_text(encoding="utf-8")
+          m = re.search(r"(?m)^\s*version\s*=\s*([^\r\n#]+?)\s*$", gradle_props)
+          if not m:
+              raise SystemExit("Unable to parse version from gradle.properties")
+          version = m.group(1).strip()
+          tag = os.environ["REF_NAME"] if os.environ.get("REF_TYPE") == "tag" and os.environ["REF_NAME"].startswith("v") else f"v{version}"
+
+          mpp_path = root / "patches" / "build" / "libs" / f"patches-{version}.mpp"
+          if not mpp_path.is_file():
+              raise SystemExit(f"Expected Morphe bundle missing: {mpp_path}")
+
+          patches_list_path = root / "patches-list.json"
+          if not patches_list_path.is_file():
+              raise SystemExit("Expected patches-list.json missing after generatePatchesList")
+
+          sha256 = hashlib.sha256(mpp_path.read_bytes()).hexdigest()
+          list_sha256 = hashlib.sha256(patches_list_path.read_bytes()).hexdigest()
+          repo_slug = os.environ["REPO_SLUG"]
+          download_url = f"https://github.com/{repo_slug}/releases/download/{tag}/patches-{version}.mpp"
+
+          # Extract categorized changelog section matching [version]
+          changelog_path = root / "CHANGELOG.md"
+          notes_body = ""
+          if changelog_path.is_file():
+              cl_text = changelog_path.read_text(encoding="utf-8")
+              pattern = re.compile(
+                  rf"(?ms)^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
+              )
+              hit = pattern.search(cl_text)
+              if hit:
+                  notes_body = hit.group(1).strip()
+
+          if not notes_body:
+              log_out = subprocess.check_output(
+                  ["git", "log", "-n", "25", "--pretty=format:* %s (`%h`)"],
+                  text=True,
+              ).strip()
+              notes_body = (
+                  "### Added\n\n* Automated build release from commit history.\n\n"
+                  "### Changed\n\n" + (log_out or "* Repository updated.")
+              )
+
+          checksum_footer = (
+              "\n\n---\n"
+              "### Target Compatibility & Checksums\n\n"
+              "- **Target App:** `com.google.android.inputmethod.latin` (`18.5.4.993608717-release-arm64-v8a`)\n"
+              "- **Patch Manager:** Morphe Manager (`.mpp` bundle + `patches-list.json` + `patches-bundle.json`)\n"
+              f"- **`patches-{version}.mpp` SHA-256:** `{sha256}`\n"
+              f"- **`patches-list.json` SHA-256:** `{list_sha256}`\n"
+          )
+          full_notes = notes_body + checksum_footer
+          (root / "release-notes.md").write_text(full_notes, encoding="utf-8")
+
+          bundle = {
+              "created_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
+              "description": notes_body,
+              "download_url": download_url,
+              "signature_download_url": "",
+              "version": version,
+          }
+          (root / "patches-bundle.json").write_text(
+              json.dumps(bundle, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+
+          gh_out = os.environ.get("GITHUB_OUTPUT")
+          if gh_out:
+              with open(gh_out, "a", encoding="utf-8") as fh:
+                  fh.write(f"version={version}\n")
+                  fh.write(f"tag={tag}\n")
+                  fh.write(f"mpp_path={mpp_path.as_posix()}\n")
+          PY
+
+      - name: Ensure release tag points to tested commit
+        if: github.ref_type != 'tag'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f "${{ steps.meta.outputs.tag }}" "${{ github.sha }}"
+          git push origin "refs/tags/${{ steps.meta.outputs.tag }}" --force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Gboard Ultra Patches ${{ steps.meta.outputs.tag }}
+          body_path: release-notes.md
+          prerelease: ${{ contains(steps.meta.outputs.tag, '-dev.') }}
+          make_latest: true
+          files: |
+            ${{ steps.meta.outputs.mpp_path }}
+            patches-list.json
+            patches-bundle.json
